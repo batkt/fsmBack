@@ -8,6 +8,7 @@ import {
   getBaraaUsageStats,
   getBaraaUsageTimeline,
   addBaraaIncome,
+  addBaraaOlonOrlogo,
   getBaraaOrlogiinTuukh,
   importBaraa,
 } from "../controllers/baraaController";
@@ -25,6 +26,7 @@ router.get("/baraas/:id", authMiddleware, getBaraa);
 
 router.post("/baraas", authMiddleware, validateFSMAccess, createBaraa);
 router.post("/baraas/income", authMiddleware, validateFSMAccess, addBaraaIncome);
+router.post("/baraas/income/olon", authMiddleware, validateFSMAccess, addBaraaOlonOrlogo);
 router.post("/baraas/import", authMiddleware, validateFSMAccess, importBaraa);
 router.put("/baraas/:id", authMiddleware, validateFSMAccess, updateBaraa);
 router.delete("/baraas/:id", authMiddleware, validateFSMAccess, deleteBaraa);

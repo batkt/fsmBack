@@ -56,6 +56,7 @@ export const giveTaskPoints = async (req: any, res: Response, next: any) => {
           onoosonTailbar: onoosonTailbar || "",
           onoosonOgnoo:   new Date(),
           onoosonAdminId: adminId,
+          onoosonAutoEsekh: false,
           niitOnooson: niitOnooson
         }
       },

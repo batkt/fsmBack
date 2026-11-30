@@ -19,6 +19,7 @@ const medegdelSchema = new Schema(
         "taskCreated",
         "taskUpdated",
         "taskCompleted",
+        "taskOnooOgokh", // Менежерт: дууссан даалгаварт оноо өгөх/засах
         "taskStarted",
         "taskExpired",
         "taskReset",

@@ -36,6 +36,7 @@ import kpiRoutes from "./routes/kpiRoutes";
 import fsmTurulRoutes from "./routes/fsmTurulRoutes";
 import fsmTokhirgooRoutes from "./routes/fsmTokhirgooRoutes";
 import chatbotRoutes from "./routes/chatbotRoutes";
+import niiluulegchRoutes from "./routes/niiluulegchRoutes";
 
 app.use(authRoutes);
 app.use(projectRoutes);
@@ -52,6 +53,7 @@ app.use(taskStatusRoutes);
 app.use(kpiRoutes);
 app.use(fsmTurulRoutes);
 app.use(fsmTokhirgooRoutes);
+app.use(niiluulegchRoutes);
 app.use("/chatbot", chatbotRoutes);
 
 app.use("/uploads", express.static(path.join(__dirname, "../uploads")));

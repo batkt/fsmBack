@@ -140,7 +140,7 @@ export const getTaskStatusByTime = (task: any): string => {
  * - If newStatus is provided → use that directly (manual change from frontend)
  * - If not provided → calculate based on time (automatic)
  */
-export const updateSingleTaskStatus = async (taskId: string, newStatus: string | undefined, ajiltanTsag: any[] | undefined, conn: any) => {
+export const updateSingleTaskStatus = async (taskId: string, newStatus: string | undefined, ajiltanTsag: any[] | undefined, conn: any, duusgasanAjiltniiId?: string) => {
   const baseConn = ensureFsmConn(conn);
   const Task = getTaskModel(baseConn, true);
 
@@ -283,6 +283,12 @@ export const updateSingleTaskStatus = async (taskId: string, newStatus: string |
             }
           }
           console.log(`[Task Status] ✅ Task ${task.taskId} updated status: ${currentStatus} → ${targetStatus}`);
+
+          // Дуусахад: тохируулсан оноог автоматаар тавьж, менежерт мэдэгдэнэ
+          if (targetStatus === "duussan") {
+            const { duussanDaalgavarOnooKhiiye } = require("./taskOnooService");
+            await duussanDaalgavarOnooKhiiye(String(task._id), baseConn, duusgasanAjiltniiId);
+          }
       }
 
       return {

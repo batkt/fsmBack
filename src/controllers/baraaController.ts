@@ -168,6 +168,31 @@ export const addBaraaIncome = async (req: any, res: Response, next: any) => {
   }
 };
 
+// Нэг баримтаар олон бараа орлогод авах (нийлүүлэгч, баримтын дугаартай)
+export const addBaraaOlonOrlogo = async (req: any, res: Response, next: any) => {
+  try {
+    const { baraaOlonOrlogoNemekh } = require("../services/baraaService");
+    const { murnuud, niiluulegchId, niiluulegchNer, barimtiinDugaar, tailbar, ognoo } = req.body || {};
+    const ur = await baraaOlonOrlogoNemekh(
+      {
+        murnuud,
+        niiluulegchId,
+        niiluulegchNer,
+        barimtiinDugaar,
+        tailbar,
+        ognoo,
+        ajiltniiId: req.ajiltan?._id?.toString() || req.ajiltan?.id || "",
+        ajiltniiNer: req.ajiltan?.ner || req.ajiltan?.nevtrekhNer || "",
+      },
+      getFsmConnFromReq(req),
+    );
+    res.json({ success: true, data: ur });
+  } catch (err: any) {
+    if (err?.message && !err.status) return res.status(400).json({ success: false, message: err.message });
+    next(err);
+  }
+};
+
 // Барааны орлогын түүх
 export const getBaraaOrlogiinTuukh = async (req: any, res: Response, next: any) => {
   try {

@@ -32,6 +32,11 @@ const baraaOrlogoSchema = new Schema(
     ekhSurvalj: { type: String, enum: ["excel", "gar"], default: "gar" },
     // Нэг удаагийн Excel импортын бүх мөрийг холбох дугаар.
     importId: { type: String },
+    // Нэг баримтаар олон бараа авсан орлогын мөрүүдийг холбоно.
+    orlogiinId: { type: String },
+    niiluulegchId: { type: String },
+    niiluulegchNer: { type: String, default: "" },
+    barimtiinDugaar: { type: String, default: "" },
 
     ajiltniiId: { type: String, default: "" },
     ajiltniiNer: { type: String, default: "" },

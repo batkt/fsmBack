@@ -286,6 +286,12 @@ export const taskZasakh = async (id: string, data: any, conn: any) => {
 
   const updatedTask = await TaskModel.findByIdAndUpdate(id, data, { new: true }).lean();
 
+  // Дуусгасан бол тохируулсан оноог автоматаар тавьж, менежерт мэдэгдэнэ
+  if (data.tuluv === "duussan" && existingTask.tuluv !== "duussan") {
+    const { duussanDaalgavarOnooKhiiye } = require("./taskOnooService");
+    await duussanDaalgavarOnooKhiiye(String(id), baseConn);
+  }
+
   // Automatically add assigned employees to project's ajiltnuud array
   const employeesToAdd: string[] = [];
   if (data.hariutsagchId) {

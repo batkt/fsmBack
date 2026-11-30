@@ -101,6 +101,11 @@ const taskSchema = new Schema(
     uilchluulegchId: { type: String },
 
     niitOnooson: { type: Number, min: 0, max: 10, default: null },
+    // Төлөвлөгөө оруулахад тохируулсан оноо: даалгавар дуусахад хугацаанаас
+    // хамааран onooson-д автоматаар тавигдана (менежер дараа нь засаж болно).
+    onTimeScore: { type: Number, min: 0, max: 10 },
+    overdueScore: { type: Number, min: 0, max: 10 },
+    onoosonAutoEsekh: { type: Boolean, default: false },
 
     duussanOgnoo: { type: Date }
   },

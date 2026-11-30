@@ -120,6 +120,10 @@ export interface OrlogoNemelt {
   niitUne?: any;
   ekhSurvalj?: "excel" | "gar";
   importId?: string;
+  orlogiinId?: string;
+  niiluulegchId?: string;
+  niiluulegchNer?: string;
+  barimtiinDugaar?: string;
 }
 
 function toonEsekh(utga: any) {
@@ -161,6 +165,10 @@ export const baraaOrlogoMurBichikh = async (
   if (toonEsekh(nemelt.niitUne)) mur.niitUne = Number(nemelt.niitUne);
   else if (toonEsekh(nemelt.une)) mur.niitUne = Number(nemelt.une) * Math.abs(too);
   if (nemelt.importId) mur.importId = nemelt.importId;
+  if (nemelt.orlogiinId) mur.orlogiinId = nemelt.orlogiinId;
+  if (nemelt.niiluulegchId) mur.niiluulegchId = nemelt.niiluulegchId;
+  if (nemelt.niiluulegchNer) mur.niiluulegchNer = nemelt.niiluulegchNer;
+  if (nemelt.barimtiinDugaar) mur.barimtiinDugaar = nemelt.barimtiinDugaar;
 
   return await getBaraaOrlogoModel(baseConn, true).create(mur);
 };
@@ -287,3 +295,57 @@ export const baraaAshiglalatStats = async (baiguullagiinId: string, barilgiinId:
     .sort((a: any, b: any) => b.too - a.too);
 };
 
+
+/**
+ * Нэг баримтаар олон бараа орлогод авна. Бүх мөрийг эхлээд шалгаж (бараа
+ * байгаа, тоо зөв), дараа нь мөр бүрийг baraaIncomeNemekh-ээр бичнэ —
+ * мөрүүд нэг orlogiinId-аар холбогдоно.
+ */
+export const baraaOlonOrlogoNemekh = async (
+  data: {
+    murnuud: Array<{ baraaId: string; too: any; khairtsag?: any; zadgai?: any; une?: any }>;
+    niiluulegchId?: string;
+    niiluulegchNer?: string;
+    barimtiinDugaar?: string;
+    tailbar?: string;
+    ognoo?: any;
+    ajiltniiId?: string;
+    ajiltniiNer?: string;
+  },
+  conn: any,
+) => {
+  const baseConn = ensureFsmConn(conn);
+  const BaraaModel = getBaraaModel(baseConn, true);
+  const murnuud = Array.isArray(data.murnuud) ? data.murnuud : [];
+  if (!murnuud.length) throw new Error("Дор хаяж нэг бараа оруулна уу");
+
+  const iduud = murnuud.map((m) => String(m.baraaId || ""));
+  if (iduud.some((id) => !id)) throw new Error("Бараа сонгоогүй мөр байна");
+  const baraanuud = await BaraaModel.find({ _id: { $in: iduud } }).select("_id").lean();
+  const baigaa = new Set(baraanuud.map((b: any) => String(b._id)));
+  const oldsongui = iduud.find((id) => !baigaa.has(id));
+  if (oldsongui) throw new Error("Бараа олдсонгүй");
+  murnuud.forEach((m, i) => {
+    if (!(Number(m.too) > 0)) throw new Error(`${i + 1}-р мөрийн тоо хэмжээ буруу байна`);
+  });
+
+  const orlogiinId = new (require("mongoose").Types.ObjectId)().toString();
+  const ur: any[] = [];
+  for (const m of murnuud) {
+    const une = m.une !== undefined && m.une !== null && m.une !== "" ? Number(m.une) : undefined;
+    ur.push(
+      await baraaIncomeNemekh(String(m.baraaId), Number(m.too), data.tailbar || "", data.ognoo, baseConn, {
+        khairtsag: m.khairtsag,
+        zadgai: m.zadgai,
+        orlogiinId,
+        ...(une !== undefined ? { une } : {}),
+        ...(data.ajiltniiId ? { ajiltniiId: data.ajiltniiId } : {}),
+        ...(data.ajiltniiNer ? { ajiltniiNer: data.ajiltniiNer } : {}),
+        ...(data.niiluulegchId ? { niiluulegchId: data.niiluulegchId } : {}),
+        ...(data.niiluulegchNer ? { niiluulegchNer: data.niiluulegchNer } : {}),
+        ...(data.barimtiinDugaar ? { barimtiinDugaar: data.barimtiinDugaar } : {}),
+      }),
+    );
+  }
+  return { orlogiinId, baraanuud: ur };
+};

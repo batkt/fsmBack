@@ -42,8 +42,14 @@ router.post("/task-status/update-all", authMiddleware, async (req: any, res: Res
  */
 router.post("/task-status/update/:taskId", authMiddleware, async (req: any, res: Response) => {
   try {
-    const { tuluv, ajiltanTsag } = req.body || {};
-    const result = await updateSingleTaskStatus(req.params.taskId, tuluv, ajiltanTsag, getFsmConnFromReq(req));
+    const { tuluv, ajiltanTsag, ajiltniiId } = req.body || {};
+    const result = await updateSingleTaskStatus(
+      req.params.taskId,
+      tuluv,
+      ajiltanTsag,
+      getFsmConnFromReq(req),
+      req.ajiltan?.id || ajiltniiId,
+    );
     if (result.success) {
       res.json({
         success: true,
