@@ -21,18 +21,33 @@ export const authMiddleware = async (req: any, res: Response, next: any) => {
 
   // turees/FSM токен эсвэл irtsWeb (irtsBack)-ийн токен аль алиныг хүлээн авна.
   let decoded: any = null;
+  let khugatsaaDuussan = false;
   try {
     decoded = jwt.verify(token, config.APP_SECRET) as any;
-  } catch (err) {
+  } catch (err: any) {
+    if (err?.name === "TokenExpiredError") khugatsaaDuussan = true;
     try {
       decoded = jwt.verify(token, config.IRTS_APP_SECRET) as any;
       decoded.systemiinTurul = "irts";
-    } catch (err2) {
+    } catch (err2: any) {
+      if (err2?.name === "TokenExpiredError") khugatsaaDuussan = true;
       decoded = null;
     }
   }
+  // kod-оор клиент (irtsWeb, fsmApp) автоматаар гаргаж, шалтгааныг харуулна
+  if (!decoded && khugatsaaDuussan) {
+    return res.status(401).json({
+      success: false,
+      kod: "TOKEN_DUUSSAN",
+      message: "Нэвтрэлтийн хугацаа дууссан. Дахин нэвтэрнэ үү.",
+    });
+  }
   if (!decoded) {
-    return res.status(401).json({ success: false, message: "Зөвшөөрөлгүй хандалт (Буруу токен)" });
+    return res.status(401).json({
+      success: false,
+      kod: "TOKEN_KHUCHINGUI",
+      message: "Зөвшөөрөлгүй хандалт (Буруу токен)",
+    });
   }
 
   req.ajiltan = decoded;
