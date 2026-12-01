@@ -147,6 +147,9 @@ export const createTask = async (req: any, res: Response, next: any) => {
       }));
     }
 
+    if (!data.uusgesenAjiltniiId && req.ajiltan?.id) data.uusgesenAjiltniiId = String(req.ajiltan.id);
+    delete data.duusakhSanuulgaIlgeesen;
+
     const task = await taskUusgekh(data, getFsmConnFromReq(req));
     
     // Automatically create a chat message
@@ -316,6 +319,16 @@ export const updateTask = async (req: any, res: Response, next: any) => {
           console.log("[Task Update] Skipped updater from notifications:", id);
         }
       });
+    }
+
+    // Дуусахад даалгавар үүсгэсэн ажилтанд ч мэдэгдэнэ.
+    if (
+      task.tuluv === "duussan" &&
+      oldTask.tuluv !== "duussan" &&
+      task.uusgesenAjiltniiId &&
+      task.uusgesenAjiltniiId !== updaterId
+    ) {
+      membersToNotify.add(String(task.uusgesenAjiltniiId));
     }
 
     console.log("[Task Update] Total members to notify:", membersToNotify.size, Array.from(membersToNotify));

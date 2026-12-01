@@ -1,3 +1,4 @@
+import { tooBokhruulakh, uldegdelUurchlukh } from "../utils/baraaUldegdel";
 import { ensureFsmConn } from "../utils/fsmConn";
 const getTaskModel = require("../models/task");
 const getBaraaModel = require("../models/baraa");
@@ -86,11 +87,7 @@ export const taskUusgekh = async (data: any, conn: any) => {
           );
         }
 
-        await BaraaModel.findByIdAndUpdate(
-          item.baraaId,
-          { $inc: { uldegdel: -decrementAmount } },
-          { new: false }
-        );
+        await uldegdelUurchlukh(BaraaModel, item.baraaId, -decrementAmount);
       }
     }
 
@@ -195,6 +192,19 @@ export const taskZasakh = async (id: string, data: any, conn: any) => {
   const existingTask = await TaskModel.findById(id).lean();
   if (!existingTask) return null;
 
+  // Үүсгэсэн ажилтныг засварлахаар өөрчлөхгүй; сануулгын тугийг гаднаас тавихгүй.
+  delete data.uusgesenAjiltniiId;
+  delete data.duusakhSanuulgaIlgeesen;
+  {
+    // Эцсийн хугацаа өөрчлөгдвөл "хугацаа дуусахад ойртлоо" сануулга дахин очно.
+    const { daalgavriinKhugatsaa } = require("./taskOnooService");
+    const umnukh = daalgavriinKhugatsaa(existingTask);
+    const shine = daalgavriinKhugatsaa({ ...existingTask, ...data });
+    if ((umnukh?.getTime() ?? null) !== (shine?.getTime() ?? null)) {
+      data.duusakhSanuulgaIlgeesen = false;
+    }
+  }
+
   // Handle Full Day (isDay) normalization for updates
   const isDay = data.isDay !== undefined ? data.isDay : existingTask.isDay;
   if (isDay) {
@@ -254,7 +264,8 @@ export const taskZasakh = async (id: string, data: any, conn: any) => {
     for (const baraaId of allIds) {
       const oldQty = oldMap.get(baraaId) || 0;
       const newQty = newMap.get(baraaId) || 0;
-      const delta = newQty - oldQty;
+      // 0.1 + 0.2 гэх мэт нийлбэрийн алдаанаас болж хоосон өөрчлөлт хийхгүй.
+      const delta = tooBokhruulakh(newQty - oldQty);
 
       if (delta === 0) continue;
 
@@ -276,11 +287,7 @@ export const taskZasakh = async (id: string, data: any, conn: any) => {
 
       // If delta > 0, we are using more → decrease inventory
       // If delta < 0, we reduced usage → increase inventory back
-      await BaraaModel.findByIdAndUpdate(
-        baraaId,
-        { $inc: { uldegdel: -adjustedDelta } },
-        { new: false }
-      );
+      await uldegdelUurchlukh(BaraaModel, baraaId, -adjustedDelta);
     }
   }
 

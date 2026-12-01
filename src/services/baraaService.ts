@@ -1,3 +1,4 @@
+import { uldegdelUurchlukh } from "../utils/baraaUldegdel";
 import { ensureFsmConn } from "../utils/fsmConn";
 const getBaraaModel = require("../models/baraa");
 const getTaskModel = require("../models/task");
@@ -187,11 +188,8 @@ export const baraaIncomeNemekh = async (
   const umnukh = await BaraaModel.findById(baraaId).lean();
   if (!umnukh) throw new Error("Бараа олдсонгүй");
 
-  const updated = await BaraaModel.findByIdAndUpdate(
-    baraaId,
-    { $inc: { uldegdel: Math.abs(too) } }, // income always positive, in baraa's native unit (хайрцаг for haire)
-    { new: true }
-  ).lean();
+  // income always positive, in baraa's native unit (хайрцаг for haire)
+  const updated = await uldegdelUurchlukh(BaraaModel, baraaId, Math.abs(too));
 
   if (!updated) throw new Error("Бараа олдсонгүй");
 

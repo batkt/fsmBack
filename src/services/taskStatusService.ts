@@ -2,6 +2,95 @@ import { ensureFsmConn } from "../utils/fsmConn";
 
 const getTaskModel = require("../models/task");
 
+// Эцсийн хугацаанаас хэдэн минутын өмнө сануулга илгээх (env-ээр өөрчилж болно).
+const SANUULGA_MINUTE = Number(process.env.FSM_SANUULGA_MINUTE) > 0
+  ? Number(process.env.FSM_SANUULGA_MINUTE)
+  : 30;
+
+const uldsenKhugatsaaTekst = (minut: number) => {
+  if (minut < 60) return `${minut} минут`;
+  const tsag = Math.floor(minut / 60);
+  const uld = minut % 60;
+  return uld ? `${tsag} цаг ${uld} минут` : `${tsag} цаг`;
+};
+
+/**
+ * Хугацаа дуусахад ойртсон (SANUULGA_MINUTE-аас бага үлдсэн), дуусаагүй
+ * даалгаврын хариуцагч болон ажилтнуудад нэг удаа сануулга илгээнэ.
+ * Богино даалгаварт (жишээ нь 20 минутын) эхлэхээс өмнө очихгүйн тулд
+ * цонхыг даалгаврын үргэлжлэх хугацааны хагасаар хязгаарлана.
+ */
+export const duusakhSanuulgaIlgeekh = async (conn: any) => {
+  const baseConn = ensureFsmConn(conn);
+  const Task = getTaskModel(baseConn, true);
+  const { daalgavriinKhugatsaa } = require("./taskOnooService");
+
+  const now = Date.now();
+  const tsonkhMs = SANUULGA_MINUTE * 60 * 1000;
+  // isLoop / isDay даалгаврын хугацаа нь өдрийн төгсгөл тул өргөн хүрээгээр шүүгээд
+  // дараа нь яг тооцоолно.
+  const doodKhil = new Date(now - 24 * 60 * 60 * 1000);
+  const deedKhil = new Date(now + tsonkhMs + 24 * 60 * 60 * 1000);
+  const muj = { $gte: doodKhil, $lte: deedKhil };
+
+  const nerdsuud = await Task.find({
+    tuluv: { $in: ["shine", "khiigdej bui"] },
+    duusakhSanuulgaIlgeesen: { $ne: true },
+    $or: [{ duusakhTsag: muj }, { duusakhOgnoo: muj }, { khugatsaaDuusakhOgnoo: muj }],
+  }).lean();
+
+  let ilgeesen = 0;
+  const { emitToRoom } = require("../utils/socket");
+  const { medegdelUusgekh } = require("./medegdelService");
+
+  for (const task of nerdsuud) {
+    const khugatsaa: Date | null = daalgavriinKhugatsaa(task);
+    if (!khugatsaa) continue;
+    const uldsenMs = khugatsaa.getTime() - now;
+    if (uldsenMs <= 0) continue; // хэтэрсэн — expire хэсэг мэдэгдэнэ
+
+    const ekhlel = new Date(task.ekhlekhTsag || task.ekhlekhOgnoo || task.createdAt || now).getTime();
+    const urgeljlekh = khugatsaa.getTime() - ekhlel;
+    const tsonkh = urgeljlekh > 0 ? Math.min(tsonkhMs, urgeljlekh / 2) : tsonkhMs;
+    if (uldsenMs > tsonkh) continue;
+
+    // Олон процесс зэрэг ажиллавал давхар илгээхгүй.
+    const tugTavisan = await Task.updateOne(
+      { _id: task._id, duusakhSanuulgaIlgeesen: { $ne: true } },
+      { $set: { duusakhSanuulgaIlgeesen: true } },
+    );
+    if (!tugTavisan.modifiedCount) continue;
+
+    const khuleenAvagchid = new Set<string>();
+    if (task.hariutsagchId) khuleenAvagchid.add(String(task.hariutsagchId));
+    (task.ajiltnuud || []).forEach((id: string) => id && khuleenAvagchid.add(String(id)));
+
+    const uldsenMinut = Math.max(1, Math.round(uldsenMs / 60000));
+    for (const ajiltniiId of khuleenAvagchid) {
+      try {
+        const notification = await medegdelUusgekh({
+          ajiltniiId,
+          baiguullagiinId: task.baiguullagiinId,
+          barilgiinId: task.barilgiinId,
+          projectId: task.projectId,
+          taskId: String(task._id),
+          turul: "reminder",
+          title: "Хугацаа дуусахад ойртлоо",
+          message: `${task.ner} (${task.taskId}) даалгаврын хугацаа дуусахад ${uldsenKhugatsaaTekst(uldsenMinut)} үлдлээ`,
+          object: { _id: task._id, ner: task.ner, taskId: task.taskId, khugatsaa, uldsenMinut },
+          ajiltnuud: task.ajiltnuud || [],
+        }, baseConn);
+        emitToRoom(`user_${ajiltniiId}`, "new_notification", notification);
+      } catch (err) {
+        console.error(`[Task Status] ❌ Сануулга илгээхэд алдаа (${ajiltniiId}):`, err);
+      }
+    }
+    ilgeesen++;
+    console.log(`[Task Status] ⚠️ Task ${task.taskId} (${task.ner}) — ${uldsenMinut} мин үлдсэн сануулга илгээлээ`);
+  }
+  return ilgeesen;
+};
+
 /**
  * Automatically update task status based on time
  * - When ekhlekhTsag arrives → change to "khiigdej bui" (active)
@@ -16,6 +105,12 @@ export const updateTaskStatusesByTime = async (conn: any) => {
   const updatedTasks: any[] = [];
 
   try {
+    try {
+      await duusakhSanuulgaIlgeekh(baseConn);
+    } catch (sanuulgaAldaa) {
+      console.error("[Task Status] ❌ Сануулга шалгахад алдаа:", sanuulgaAldaa);
+    }
+
     const tasksToExpire = await Task.find({
       tuluv: { $nin: ["duussan", "khugatsaa khetersen"] }, // Not already completed or expired
       $or: [
@@ -243,6 +338,14 @@ export const updateSingleTaskStatus = async (taskId: string, newStatus: string |
           if (task.hariutsagchId) membersToNotify.add(task.hariutsagchId);
           if (task.ajiltnuud && Array.isArray(task.ajiltnuud)) {
             task.ajiltnuud.forEach((id: string) => membersToNotify.add(id));
+          }
+          // Дуусахад даалгавар үүсгэсэн ажилтанд ч мэдэгдэнэ (өөрөө дуусгаагүй бол).
+          if (
+            targetStatus === "duussan" &&
+            task.uusgesenAjiltniiId &&
+            String(task.uusgesenAjiltniiId) !== String(duusgasanAjiltniiId || "")
+          ) {
+            membersToNotify.add(String(task.uusgesenAjiltniiId));
           }
 
           let turul = "taskUpdated";

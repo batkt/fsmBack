@@ -107,7 +107,13 @@ const taskSchema = new Schema(
     overdueScore: { type: Number, min: 0, max: 10 },
     onoosonAutoEsekh: { type: Boolean, default: false },
 
-    duussanOgnoo: { type: Date }
+    duussanOgnoo: { type: Date },
+
+    // Даалгаврыг үүсгэсэн ажилтан — дуусахад мэдэгдэл авна.
+    uusgesenAjiltniiId: { type: String },
+    // "Хугацаа дуусахад N мин үлдлээ" сануулга нэг л удаа очно. Хугацаа
+    // өөрчлөгдвөл taskService дахин false болгоно.
+    duusakhSanuulgaIlgeesen: { type: Boolean, default: false }
   },
   {
     timestamps: true
