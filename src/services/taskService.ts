@@ -1,5 +1,6 @@
 import { tooBokhruulakh, uldegdelUurchlukh } from "../utils/baraaUldegdel";
 import { ensureFsmConn } from "../utils/fsmConn";
+import { mglIjilUdur, mglKhesguud, mglOgnoo, mglUdriinEkhlel, mglUdriinTugsgul } from "../utils/mglTsag";
 const getTaskModel = require("../models/task");
 const getBaraaModel = require("../models/baraa");
 const getProjectModel = require("../models/project");
@@ -50,14 +51,10 @@ export const taskUusgekh = async (data: any, conn: any) => {
     // Handle Full Day (isDay) normalization
     if (taskData.isDay) {
       if (taskData.ekhlekhOgnoo) {
-        const start = new Date(taskData.ekhlekhOgnoo);
-        start.setHours(0, 0, 0, 0);
-        taskData.ekhlekhTsag = start;
+        taskData.ekhlekhTsag = mglUdriinEkhlel(taskData.ekhlekhOgnoo);
       }
       if (taskData.duusakhOgnoo) {
-        const end = new Date(taskData.duusakhOgnoo);
-        end.setHours(23, 59, 59, 999);
-        taskData.duusakhTsag = end;
+        taskData.duusakhTsag = mglUdriinTugsgul(taskData.duusakhOgnoo);
       }
     }
 
@@ -114,62 +111,75 @@ export const taskUusgekh = async (data: any, conn: any) => {
   const startDate = data.ekhlekhOgnoo ? new Date(data.ekhlekhOgnoo) : null;
   const endDate = data.duusakhOgnoo ? new Date(data.duusakhOgnoo) : null;
 
-  const isMultiDay = startDate && endDate && (
-    startDate.getFullYear() !== endDate.getFullYear() ||
-    startDate.getMonth() !== endDate.getMonth() ||
-    startDate.getDate() !== endDate.getDate()
-  );
+  // Өдрийн тооцоог Монголын цагаар хийнэ (сервер UTC дээр ажилладаг).
+  const isMultiDay = startDate && endDate && !mglIjilUdur(startDate, endDate);
 
   if ((data.isLoop || isMultiDay) && startDate && endDate) {
-    
+
     // Safety check for insane ranges (e.g. > 1 year)
     const diffTime = Math.abs(endDate.getTime() - startDate.getTime());
     const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
     if (diffDays > 366) throw new Error("Давтагдах хугацаа хэтэрхий урт байна (макс 1 жил)");
 
-    let current = new Date(startDate);
+    // Өдөр бүрийн эхлэх/дуусах цаг (Монголын цагаар)
+    const ekhTsag = mglKhesguud(data.ekhlekhTsag || startDate);
+    const tugTsag = mglKhesguud(data.duusakhTsag || endDate);
+    const s = mglKhesguud(startDate);
+    const tugsgukhUdur = mglUdriinEkhlel(endDate).getTime();
+    const weekdaysOnly = data.loopWeekdaysOnly === true || data.loopWeekdaysOnly === 'true';
+
+    // Ажиллах өдрүүдийг эхлээд тоолно — материалыг өдрүүдэд хуваахад хэрэгтэй.
+    const udruud: Date[] = [];
+    for (let i = 0; ; i++) {
+      const udriinEkhlel = mglOgnoo(s.on, s.sar, s.udur + i);
+      if (udriinEkhlel.getTime() > tugsgukhUdur) break;
+      const g = mglKhesguud(udriinEkhlel).garag;
+      if (weekdaysOnly && (g === 0 || g === 6)) continue;
+      udruud.push(udriinEkhlel);
+    }
+    if (udruud.length === 0) throw new Error("Сонгосон хугацаанд ажлын өдөр алга байна");
+
+    // Менежерийн өгсөн материал нь бүх хугацааны нийт хэмжээ тул өдөр бүрт
+    // тэнцүү хуваана. Бутархайн алдаа гаргахгүйн тулд сүүлийн өдөр үлдэгдлийг авна.
+    const niitBaraa: any[] = Array.isArray(data.baraa) ? data.baraa : [];
+    const udriinBaraa = (udriinIndex: number) =>
+      niitBaraa.map((b: any) => {
+        const niit = Math.abs(Number(b?.too) || 0);
+        const negUdur = tooBokhruulakh(niit / udruud.length, 3);
+        const too = udriinIndex === udruud.length - 1
+          ? tooBokhruulakh(niit - negUdur * (udruud.length - 1))
+          : negUdur;
+        const une = Number(b?.une) || 0;
+        return { ...b, too, niitUne: tooBokhruulakh(une * too) };
+      }).filter((b: any) => b.too > 0);
+
     let firstTaskCreated: any = null;
 
-    while (current <= endDate) {
-      if (data.loopWeekdaysOnly === true || data.loopWeekdaysOnly === 'true') {
-        const dayOfWeek = current.getDay();
-        if (dayOfWeek === 0 || dayOfWeek === 6) {
-          current.setDate(current.getDate() + 1);
-          continue;
-        }
-      }
+    for (let idx = 0; idx < udruud.length; idx++) {
+      const udriinEkhlel = udruud[idx]!;
+      const p = mglKhesguud(udriinEkhlel);
 
-      const dayData = { ...data };
-      
-      const dayStart = new Date(current);
-      const dayEnd = new Date(current);
+      const dayData = { ...data, baraa: udriinBaraa(idx) };
 
+      let dayStart: Date;
+      let dayEnd: Date;
       if (data.isDay) {
-        dayStart.setHours(0, 0, 0, 0);
-        dayEnd.setHours(23, 59, 59, 999);
+        dayStart = udriinEkhlel;
+        dayEnd = mglOgnoo(p.on, p.sar, p.udur, 23, 59, 59, 999);
       } else {
-        // Preserve hours from original times if provided
-        if (data.ekhlekhTsag) {
-          const d = new Date(data.ekhlekhTsag);
-          dayStart.setHours(d.getHours(), d.getMinutes(), d.getSeconds(), d.getMilliseconds());
-        }
-        if (data.duusakhTsag) {
-          const d = new Date(data.duusakhTsag);
-          dayEnd.setHours(d.getHours(), d.getMinutes(), d.getSeconds(), d.getMilliseconds());
-        }
+        dayStart = mglOgnoo(p.on, p.sar, p.udur, ekhTsag.tsag, ekhTsag.minut, ekhTsag.sekund, ekhTsag.ms);
+        dayEnd = mglOgnoo(p.on, p.sar, p.udur, tugTsag.tsag, tugTsag.minut, tugTsag.sekund, tugTsag.ms);
       }
 
+      // Нэг баримт = нэг өдөр (Монголын цагаар). isLoop-ийг дүрс харуулахад үлдээнэ.
       dayData.ekhlekhOgnoo = dayStart;
-      dayData.duusakhOgnoo = dayEnd; // Individual task is for one day
+      dayData.duusakhOgnoo = dayEnd;
       dayData.ekhlekhTsag = dayStart;
       dayData.duusakhTsag = dayEnd;
-      // We keep isLoop: true because the user might want the icon on each instance
-      // But notice that ekhlekhOgnoo and duusakhOgnoo are now the same day.
-      
+      dayData.khugatsaaDuusakhOgnoo = dayEnd;
+
       const task = await createSingleTask(dayData);
       if (!firstTaskCreated) firstTaskCreated = task;
-
-      current.setDate(current.getDate() + 1);
     }
     
     return firstTaskCreated;
@@ -209,14 +219,10 @@ export const taskZasakh = async (id: string, data: any, conn: any) => {
   const isDay = data.isDay !== undefined ? data.isDay : existingTask.isDay;
   if (isDay) {
     if (data.ekhlekhOgnoo || existingTask.ekhlekhOgnoo) {
-      const start = new Date(data.ekhlekhOgnoo || existingTask.ekhlekhOgnoo);
-      start.setHours(0, 0, 0, 0);
-      data.ekhlekhTsag = start;
+      data.ekhlekhTsag = mglUdriinEkhlel(data.ekhlekhOgnoo || existingTask.ekhlekhOgnoo);
     }
     if (data.duusakhOgnoo || existingTask.duusakhOgnoo) {
-      const end = new Date(data.duusakhOgnoo || existingTask.duusakhOgnoo);
-      end.setHours(23, 59, 59, 999);
-      data.duusakhTsag = end;
+      data.duusakhTsag = mglUdriinTugsgul(data.duusakhOgnoo || existingTask.duusakhOgnoo);
     }
   }
 

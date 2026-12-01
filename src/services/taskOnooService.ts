@@ -1,5 +1,6 @@
 import { ensureFsmConn } from "../utils/fsmConn";
 import { kpiShineelekh } from "./kpiService";
+import { mglUdriinTugsgul } from "../utils/mglTsag";
 
 const getTaskModel = require("../models/task");
 const getProjectModel = require("../models/project");
@@ -8,9 +9,7 @@ const getProjectModel = require("../models/project");
 export const daalgavriinKhugatsaa = (task: any): Date | null => {
   if (task.duusakhTsag && !task.isLoop && !task.isDay) return new Date(task.duusakhTsag);
   if (task.duusakhOgnoo && (task.isLoop || task.isDay)) {
-    const d = new Date(task.duusakhOgnoo);
-    d.setHours(23, 59, 59, 999);
-    return d;
+    return mglUdriinTugsgul(task.duusakhOgnoo);
   }
   if (task.duusakhTsag) return new Date(task.duusakhTsag);
   if (task.khugatsaaDuusakhOgnoo) return new Date(task.khugatsaaDuusakhOgnoo);

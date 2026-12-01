@@ -1,4 +1,5 @@
 import { ensureFsmConn } from "../utils/fsmConn";
+import { mglUdriinTugsgul } from "../utils/mglTsag";
 
 const getTaskModel = require("../models/task");
 
@@ -124,8 +125,7 @@ export const updateTaskStatusesByTime = async (conn: any) => {
     for (const task of tasksToExpire) {
       // For looping tasks, double check if the current time is past the end of the loop day
       if (task.isLoop && task.duusakhOgnoo) {
-        const loopEnd = new Date(task.duusakhOgnoo);
-        loopEnd.setHours(23, 59, 59, 999);
+        const loopEnd = mglUdriinTugsgul(task.duusakhOgnoo);
         if (loopEnd > now) continue; // Not actually expired yet (still on its last day)
       }
 
@@ -213,8 +213,7 @@ export const getTaskStatusByTime = (task: any): string => {
     deadline = new Date(task.duusakhTsag);
   } else if (task.duusakhOgnoo && task.isLoop) {
     // Looping tasks expire at the end of their last day
-    deadline = new Date(task.duusakhOgnoo);
-    deadline.setHours(23, 59, 59, 999);
+    deadline = mglUdriinTugsgul(task.duusakhOgnoo);
   }
 
   if (deadline && deadline < now) {
