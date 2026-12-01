@@ -8,6 +8,23 @@ import {
 } from "../services/subTaskService";
 import { getFsmConnFromReq } from "../utils/fsmConn";
 import { fsmZassanBarimtBurtgekh } from "../services/zassanBarimtService";
+import { taskNegAvakh } from "../services/taskService";
+import { emitToRoom } from "../utils/socket";
+
+// Дэд даалгавар өөрчлөгдөхөд эх ажлыг "task_updated"-ээр дахин цацна - апп,
+// вебийн дэлгэцүүд энэ дохиог аль хэдийн сонсдог тул шууд шинэчлэгдэнэ.
+async function ekhAjilTsatsakh(taskId: any, conn: any) {
+  if (!taskId) return;
+  try {
+    const task: any = await taskNegAvakh(String(taskId), conn);
+    if (!task) return;
+    emitToRoom(`project_${task.projectId}`, "task_updated", task);
+    emitToRoom(`task_${task._id}`, "task_updated", task);
+    if (task.barilgiinId) emitToRoom(`barilga_${task.barilgiinId}`, "task_updated", task);
+  } catch (err) {
+    console.error("[SubTask] эх ажлыг цацаж чадсангүй:", err);
+  }
+}
 
 export const getSubTasks = async (req: any, res: Response, next: any) => {
   try {
@@ -42,8 +59,9 @@ export const createSubTask = async (req: any, res: Response, next: any) => {
       ...req.body,
       ...(bid && { baiguullagiinId: bid })
     };
-    const item = await subTaskUusgekh(data, getFsmConnFromReq(req));
+    const item: any = await subTaskUusgekh(data, getFsmConnFromReq(req));
     res.status(201).json({ success: true, data: item });
+    ekhAjilTsatsakh(item?.taskId, getFsmConnFromReq(req));
   } catch (err) {
     next(err);
   }
@@ -67,6 +85,7 @@ export const updateSubTask = async (req: any, res: Response, next: any) => {
       shaltgaan: req.body?.shaltgaan,
     });
     res.json({ success: true, data: item });
+    ekhAjilTsatsakh((item as any)?.taskId, getFsmConnFromReq(req));
   } catch (err) {
     next(err);
   }
@@ -74,8 +93,10 @@ export const updateSubTask = async (req: any, res: Response, next: any) => {
 
 export const deleteSubTask = async (req: any, res: Response, next: any) => {
   try {
+    const ustgakhSubTask: any = await subTaskNegAvakh(req.params.id, getFsmConnFromReq(req));
     await subTaskUstgakh(req.params.id, getFsmConnFromReq(req));
     res.json({ success: true, message: "Дэд даалгавар амжилттай устгагдлаа" });
+    ekhAjilTsatsakh(ustgakhSubTask?.taskId, getFsmConnFromReq(req));
   } catch (err) {
     next(err);
   }

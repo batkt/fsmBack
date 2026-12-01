@@ -474,6 +474,21 @@ export const deleteTask = async (req: any, res: Response, next: any) => {
 
     await taskUstgakh(req.params.id, getFsmConnFromReq(req));
 
+    // Бусад дэлгэцээс (апп, веб) устгагдсан ажлыг шууд хасна. taskId нь _id
+    // (вебийн tuluvluguu.js handleSocketTaskDelete-ийн хүлээж буй хэлбэр).
+    {
+      const { emitToRoom: emitUstgasan } = require("../utils/socket");
+      const ustgasan = {
+        taskId: String(existing._id),
+        _id: String(existing._id),
+        projectId: existing.projectId,
+        barilgiinId: existing.barilgiinId,
+      };
+      emitUstgasan(`project_${existing.projectId}`, "task_deleted", ustgasan);
+      emitUstgasan(`task_${existing._id}`, "task_deleted", ustgasan);
+      if (existing.barilgiinId) emitUstgasan(`barilga_${existing.barilgiinId}`, "task_deleted", ustgasan);
+    }
+
     // Refresh worker KPIs
     const workersToUpdate = new Set<string>();
     if (existing.hariutsagchId) workersToUpdate.add(existing.hariutsagchId);

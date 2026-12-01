@@ -281,6 +281,15 @@ export const deleteProject = async (req: any, res: Response, next: any) => {
       }
     }
 
+    // Төсөл болон түүний ажлууд устсаныг апп/вебд шууд мэдэгдэнэ
+    const ustgasanTosol = { _id: String(project._id), projectId: String(project._id), barilgiinId: project.barilgiinId };
+    emitToRoom(`project_${project._id}`, "project_deleted", ustgasanTosol);
+    if (project.barilgiinId) emitToRoom(`barilga_${project.barilgiinId}`, "project_deleted", ustgasanTosol);
+    for (const t of tasks as any[]) {
+      const ustgasan = { taskId: String(t._id), _id: String(t._id), projectId: String(project._id), barilgiinId: project.barilgiinId };
+      if (project.barilgiinId) emitToRoom(`barilga_${project.barilgiinId}`, "task_deleted", ustgasan);
+    }
+
     res.json({ success: true, message: "Төсөл амжилттай устгагдлаа" });
   } catch (err) {
     next(err);
