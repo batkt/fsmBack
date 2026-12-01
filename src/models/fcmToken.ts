@@ -6,6 +6,9 @@ mongoose.pluralize(null);
 const fcmTokenSchema = new Schema(
   {
     ajiltniiId: { type: String, required: true }, // Employee ID
+    // FSM-ээр нэвтэрсэн ч холбосон irts бүртгэлтэй бол irts-ийн ажилтны ID
+    // (irtsBack-ийн хүсэлтийн push энэ ID-аар хайна)
+    irtsAjiltniiId: { type: String },
     token: { type: String, required: true, unique: true }, // FCM device token
     deviceType: { type: String, enum: ["ios", "android", "web"], default: "web" }, // Device type
     deviceId: { type: String }, // Optional: Device identifier
@@ -21,6 +24,7 @@ const fcmTokenSchema = new Schema(
 
 // Indexes for efficient queries
 fcmTokenSchema.index({ ajiltniiId: 1, isActive: 1 });
+fcmTokenSchema.index({ irtsAjiltniiId: 1, isActive: 1 });
 fcmTokenSchema.index({ token: 1 });
 fcmTokenSchema.index({ baiguullagiinId: 1 });
 

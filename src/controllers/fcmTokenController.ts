@@ -32,7 +32,8 @@ export const registerToken = async (req: any, res: Response, next: any) => {
       deviceType: deviceType || "web",
       deviceId,
       appVersion,
-      baiguullagiinId
+      baiguullagiinId,
+      irtsAjiltniiId: req.body.irtsAjiltniiId ? String(req.body.irtsAjiltniiId) : undefined
     }, getFsmConnFromReq(req));
 
     console.log("[FCM Token] ✅ Token registered:", {

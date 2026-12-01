@@ -13,6 +13,7 @@ export const registerFcmToken = async (data: {
   deviceId?: string;
   appVersion?: string;
   baiguullagiinId?: string;
+  irtsAjiltniiId?: string | undefined;
 }, conn?: any) => {
   const baseConn = conn || getConn();
   const FcmToken = getFcmTokenModel(baseConn, false); // Use main DB (turees)
@@ -27,6 +28,7 @@ export const registerFcmToken = async (data: {
     existing.deviceId = data.deviceId || existing.deviceId;
     existing.appVersion = data.appVersion || existing.appVersion;
     existing.baiguullagiinId = data.baiguullagiinId || existing.baiguullagiinId;
+    existing.irtsAjiltniiId = data.irtsAjiltniiId || undefined;
     existing.isActive = true;
     existing.lastUsed = new Date();
     return await existing.save();
@@ -59,7 +61,7 @@ export const getUsersFcmTokens = async (ajiltniiIds: string[], conn?: any) => {
   const baseConn = conn || getConn();
   const FcmToken = getFcmTokenModel(baseConn, false);
   return await FcmToken.find({
-    ajiltniiId: { $in: ajiltniiIds },
+    $or: [{ ajiltniiId: { $in: ajiltniiIds } }, { irtsAjiltniiId: { $in: ajiltniiIds } }],
     isActive: true
   }).lean();
 };
